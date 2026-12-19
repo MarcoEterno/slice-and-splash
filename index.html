@@ -26,6 +26,7 @@
 <main id="stage">
  <section id="home">
   <div id="decor" aria-hidden="true"></div>
+  <div id="fruit-tips" lang="it" role="log" aria-live="polite"></div>
   <div class="intro" lang="it">
    <div class="label edition" lang="en"><i></i>Birthday edition<i></i></div>
    <h1 id="question">Vuoi della <span><em>frutta?</em><canvas id="underline" width="700" height="64" aria-hidden="true"></canvas></span></h1>
@@ -38,15 +39,14 @@
  <section id="game" hidden>
   <canvas id="painting"></canvas>
   <canvas id="action" aria-label="Swipe across the flying fruit and faces. You can also press Space."></canvas>
-  <div id="hint">Swipe through the fruit and faces</div>
   <div id="marco" lang="it" role="status" hidden>Marco ha portato la frutta!</div>
  </section>
  <section id="finish" hidden>
   <div class="label" id="artname"></div>
   <h2 id="greeting">Happy birthday!</h2>
   <div id="frame"></div>
-  <div id="giftHint" hidden>Tap or swipe to unwrap</div>
   <div class="buttons">
+   <span id="ask" lang="it" hidden>Vuoi ancora della frutta?</span>
    <button class="primary" id="replay"><svg><use href="#again"/></svg>Play again</button>
    <button class="control" id="save" aria-label="Save painting" title="Save painting"><svg><use href="#download"/></svg></button>
   </div>
@@ -56,7 +56,7 @@
   <div id="progress" hidden><svg><use href="#bolt"/></svg><strong id="total">0 / 36</strong><div class="meter"><div></div></div></div>
   <div class="space"></div>
   <button class="control" id="sound" aria-label="Mute sound"><svg><use href="#volume"/></svg></button>
-  <button class="control" id="info" aria-label="How to play"><svg><use href="#help"/></svg></button>
+  <button class="control" id="info" hidden aria-label="How to play"><svg><use href="#help"/></svg></button>
   <button class="control" id="stop" aria-label="Pause game" hidden><svg><use href="#pause"/></svg></button>
  </header>
 </main>
@@ -65,8 +65,34 @@
  <h2 id="heading"></h2>
  <div id="content"></div>
 </dialog>
+<dialog id="fruit-over" aria-labelledby="loss-title" aria-describedby="retry-question">
+  <h2 id="loss-title">Fruit <em>Over</em></h2>
+  <p id="retry-question" lang="it"><strong>Sei alla frutta.</strong><br>Vuoi ancora della frutta?</p>
+  <button class="primary" id="retry" lang="it">Sì</button>
+</dialog>
+<dialog id="pro" lang="it" aria-labelledby="pro-title">
+  <div id="pro-panel">
+    <div class="brand"><img src="assets/platonic.png" alt="Platonic"><b>PRO</b></div>
+    <h2 id="pro-title" tabindex="-1">Sblocca il tuo regalo.</h2>
+    <div id="offer">
+      <p>Passa a Platonic Pro per scaricare gratuitamente.</p>
+      <div class="price"><s>€499,99</s> <strong>€200,00</strong> / mese</div>
+      <span class="deal">🎉 Offerta esclusiva per il tuo compleanno</span>
+      <ul>
+        <li>Download illimitati del tuo regalo</li>
+        <li>Accesso anticipato alla frutta di stagione</li>
+        <li>Nessuna pubblicità di voli per Zelarino</li>
+      </ul>
+    </div>
+    <button id="activate">Attiva Platonic Pro →</button>
+    <small id="terms">Annulla quando vuoi, previa approvazione del CEO.</small>
+    <button id="skip">No grazie, preferisco la versione gratuita.</button>
+  </div>
+  <div id="flights" hidden role="status" aria-label="Caricando i voli per Zelarino…"></div>
+</dialog>
 <script src="art.js"></script>
 <script src="gift.js"></script>
+<script src="zelarino.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

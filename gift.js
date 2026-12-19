@@ -69,11 +69,13 @@ async function postcard(){
   g.fillText('Buon',600,146);
   g.font='italic 600 157px Fraunces';g.fillStyle='#d94626';
   g.fillText('compleanno!',600,298,1060);
+  g.font='italic 600 52px Fraunces';g.fillStyle='#411c32';
+  g.fillText('Ti auguriamo tanta tanta frutta!',600,422,1080);
   // Decode one print at a time to keep the memory footprint down on phones.
   for(let i=0;i<gallery.length;i++){
-    const art=await artwork(gallery[i]);
+    const art=await artwork(gallery[i],{deferShout:true});
     const w=456*art.width/art.height, tilt=[-.052,.035,-.028,.036,-.034,.046][i];
-    g.save();g.translate(223+i%3*377,631+Math.floor(i/3)*529);g.rotate(tilt);
+    g.save();g.translate(223+i%3*377,697+Math.floor(i/3)*499);g.rotate(tilt);
     g.shadowColor='#44231c42';g.shadowBlur=18;g.shadowOffsetY=10;
     g.fillStyle='#fffef6';g.fillRect(-w/2-12,-240,w+24,480);
     g.shadowColor='transparent';stamp(g,art,0,0,w);
@@ -96,11 +98,9 @@ async function openGift(){
   if(prior!==current||mode!==priorMode||modal.open)return;
   view('finish');
   current={name:'Buon compleanno'};source=card;
-  card.ariaLabel='Buon compleanno! A birthday card with all six paintings.';
+  card.ariaLabel='Buon compleanno! Ti auguriamo tanta tanta frutta! A birthday card with all six paintings.';
   const finish=$('#finish'),wrap=document.createElement('button');
   finish.className='gift wrapped';
-  $('#greeting').textContent='One last slice…';
-  $('#giftHint').hidden=false;
   wrap.id='wrap';wrap.ariaLabel='Unwrap birthday card';
   const paper=wrapping();
   for(let i=0;i<2;i++){
@@ -110,14 +110,15 @@ async function openGift(){
   }
   $('#frame').replaceChildren(card,wrap);
   $('#save').ariaLabel=$('#save').title='Save birthday card';
+  $('#save').hidden=false;$('#ask').hidden=true;
   $('#replay').innerHTML='<svg><use href="#again"/></svg>Play again';
   $('#replay').onclick=()=>begin(gallery[0]);
-  let start,opened=false;
+  let previous,distance,opened=false;
   function unwrap(){
     if(opened)return;
     opened=true;
     finish.classList.remove('wrapped');
-    $('#giftHint').hidden=true;
+    finish.onpointerdown=finish.onpointermove=finish.onpointerup=finish.onpointercancel=null;
     wrap.disabled=true;
     if(reduce)wrap.remove();
     else{
@@ -128,14 +129,61 @@ async function openGift(){
     [523,659,784,1046,1318,1568,2093].forEach((pitch,i)=>note(pitch,.07*i));
     $('#save').focus({preventScroll:true});
   }
-  wrap.onpointerdown=e=>{
-    wrap.setPointerCapture(e.pointerId);
-    start={id:e.pointerId,x:e.clientX,y:e.clientY};
+  finish.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    const target=wrap.contains(e.target)?wrap:finish;
+    target.setPointerCapture(e.pointerId);
+    previous=e;
+    distance=0;
   };
-  wrap.onpointermove=e=>{
-    if(start&&start.id===e.pointerId&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>25)unwrap();
-  };
-  wrap.onpointercancel=()=>{start=null};
+  function cut(e){
+    if(previous?.pointerId!==e.pointerId)return;
+    const {x,y,width,height}=wrap.getBoundingClientRect();
+    distance+=distanceInside(previous,e,x,y,width,height);
+    previous=e;
+    if(distance>=25)unwrap();
+  }
+  finish.onpointermove=cut;
+  finish.onpointerup=e=>{cut(e);if(e.isPrimary)previous=null};
+  finish.onpointercancel=e=>{if(e.isPrimary)previous=null};
   wrap.onclick=unwrap;
   wrap.focus({preventScroll:true});
+}
+
+// A one-time joke per page load. Both choices save the same clean PNG.
+let giftDownloaded=false;
+function offerPro(){
+  const dialog=$('#pro'),title=$('#pro-title'),activate=$('#activate'),skip=$('#skip');
+  const panel=$('#pro-panel'),flights=$('#flights');
+  let timer;
+  function showOffer(confirm){
+    panel.hidden=false;
+    flights.hidden=true;
+    $('#offer').hidden=$('#terms').hidden=confirm;
+    title.textContent=confirm?'Sei sicura di voler rinunciare a tutta questa frutta?':'Sblocca il tuo regalo.';
+    activate.textContent=confirm?'Ci ho ripensato, passo a Pro':'Attiva Platonic Pro →';
+    skip.textContent=confirm?'Continua senza vantaggi esclusivi':'No grazie, preferisco la versione gratuita.';
+    skip.onclick=confirm?searchFlights:()=>showOffer(true);
+    if(dialog.open)title.focus();
+  }
+  function finishDownload(){
+    dialog.close();
+    giftDownloaded=true;
+    downloadImage();
+  }
+  function searchFlights(){
+    panel.hidden=true;
+    flights.hidden=false;
+    dialog.setAttribute('aria-labelledby','flights');
+    tourism.downloadBanner(flights);
+    timer=setTimeout(finishDownload,3000);
+  }
+  dialog.onclose=()=>{
+    clearTimeout(timer);
+    flights.replaceChildren();
+    dialog.setAttribute('aria-labelledby','pro-title');
+  };
+  activate.onclick=finishDownload;
+  showOffer(false);
+  dialog.showModal();
 }

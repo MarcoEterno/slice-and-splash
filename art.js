@@ -17,16 +17,18 @@ async function image(src){
 }
 
 const sprites = [];
+const ROTTEN='rotten';
 const POMEGRANATE=9;
 const GOLD_FACE=10;
 const FIRST_FACE=GOLD_FACE+1;
-// Atlas order: moustache, cowboy hat, red jumper, dessert, square.
+// Atlas order: moustache (Andrea, bald), cowboy hat (Marco), red jumper (Marco), dessert (Andrea), square (Massimo).
 const MARCO_FACES=new Set([FIRST_FACE+1,FIRST_FACE+2]);
 const isFace=kind=>kind>=FIRST_FACE;
 const ready = Promise.all([
   image('assets/fruit.webp'),image('assets/pomegranate.webp'),image('assets/friends.webp'),
-  image('assets/gold.webp')
-]).then(([atlas,pom,faces,gold])=>{
+  image('assets/gold.webp'),image('assets/rotten.webp')
+]).then(([atlas,pom,faces,gold,rotten])=>{
+  sprites[ROTTEN]=rotten;
   for(let i=0;i<9;i++){
     const c = canvas(418,418);
     c.getContext('2d').drawImage(atlas,i%3*418,Math.floor(i/3)*418,418,418,0,0,418,418);
@@ -124,7 +126,7 @@ function decorate(){
 }
 
 // Painting orientation is independent of the orientation of the source file.
-async function artwork(entry){
+async function artwork(entry,{deferShout=false}={}){
   const img=await image(entry.src);
   const q=entry.turn||0, portrait=Math.abs(q)%2;
   const scale=Math.min(1,1448/Math.max(img.width,img.height));
@@ -133,7 +135,29 @@ async function artwork(entry){
   g.translate(c.width/2,c.height/2);g.rotate(q*Math.PI/2);
   g.drawImage(img,-w/2,-h/2,w,h);
   if(entry.photo) oilPaint(c);
+  if(entry.shout){
+    try{await document.fonts.load(shoutStyle(c).font,'?!')}catch{}
+    if(!deferShout)shout(c,entry.shout);
+  }
   return c;
+}
+
+// The painted fig stands for “Fico” in “Ma quanto sono Fico ?!”
+function shoutStyle(c){
+  const px=Math.round(c.width*.17);
+  return {px,font:'italic 600 '+px+'px Fraunces,Georgia,serif'};
+}
+function shout(c,[x,y]){
+  const {px,font}=shoutStyle(c);
+  const g=c.getContext('2d');
+  g.save();
+  g.setTransform(1,0,0,1,0,0);
+  g.translate(c.width*x,c.height*y);g.rotate(.12);
+  g.font=font;g.textAlign='center';g.textBaseline='alphabetic';
+  g.lineJoin='round';g.lineWidth=px*.12;g.strokeStyle='#fff6e6';
+  g.strokeText('?!',0,0);
+  g.fillStyle='#000';g.fillText('?!',0,0);
+  g.restore();
 }
 
 // For ordinary photographs, lay down three passes of shorter, finer strokes
@@ -171,16 +195,16 @@ function oilPaint(c){
 
 const STROKES=36;
 const paint=$('#painting'), brush=paint.getContext('2d');
-const strokes=[];
+const strokes=[], dissolves=new Map();
 let regions;
 
 // The low-resolution study only chooses stroke boundaries. The brush
-// samples the exact full-size canvas that will be shown and downloaded.
-function preparePaint(source,focus=[.5,.5]){
+// samples the full-size painting before any finish-screen lettering.
+function preparePaint(source,focus=[.5,.5],faceRadii){
   paint.width=source.width;paint.height=source.height;
   brush.strokeStyle=brush.fillStyle=brush.createPattern(source,'no-repeat');
   brush.imageSmoothingEnabled=false;
-  strokes.length=0;
+  strokes.length=0;dissolves.clear();
   const w=Math.max(24,Math.round(144*paint.width/Math.max(paint.width,paint.height)));
   const h=Math.max(24,Math.round(144*paint.height/Math.max(paint.width,paint.height)));
   const study=canvas(w,h).getContext('2d');
@@ -200,10 +224,24 @@ function preparePaint(source,focus=[.5,.5]){
     const y=Math.floor((Math.floor(i/cols)+random(.23,.77))*h/rows);
     return {...samples[y*w+x],w,h,points:[]};
   });
+  // Reserve the closest seed for the portrait's last stroke. Leave room
+  // for neighboring bristles (2.1 cells plus the round cap).
+  let face;
+  let background=samples;
+  if(faceRadii){
+    const x=focus[0]*w,y=focus[1]*h;
+    const rx=faceRadii[0]*w+3,ry=faceRadii[1]*h+3;
+    const distance=q=>Math.hypot((q.x+.5-x)/rx,(q.y+.5-y)/ry);
+    face=regions.reduce((a,b)=>distance(a)<distance(b)?a:b);
+    regions.splice(regions.indexOf(face),1);
+    face.finalFace=true;
+    background=[];
+    for(const p of samples)(distance(p)<=1?face.points:background).push(p);
+  }
   const sx=74*cols/w,sy=74*rows/h;
   for(let pass=0;pass<3;pass++){
     for(const region of regions)region.points.length=0;
-    for(const p of samples){
+    for(const p of background){
       let best,nearest=Infinity;
       for(const q of regions){
         const d=((p.u-q.u)*sx)**2+((p.v-q.v)*sy)**2+
@@ -228,6 +266,7 @@ function preparePaint(source,focus=[.5,.5]){
     q.priority=distance+random(-.32,.32)-chroma*.0015-(q.nearSubject?1:0);
   }
   regions.sort((a,b)=>b.priority-a.priority);
+  if(face)regions.push(face);
 }
 // Keep each batch of patches and every subject reveal in its original place
 // in the sequence. Within that batch, prefer a patch close to the impact.
@@ -236,7 +275,7 @@ function nearbyPatch(pool,index,hit,w,h,batch=6){
   let best=index,distance=Infinity;
   for(let i=index;i<end;i++){
     const q=pool[i];
-    if(q.nearSubject!==pool[index].nearSubject)continue;
+    if(q.finalFace||q.nearSubject!==pool[index].nearSubject)continue;
     const d=((q.x/q.w-.5)*w-hit.x)**2+((q.y/q.h-.5)*h-hit.y)**2;
     if(d<distance){distance=d;best=i}
   }
@@ -249,13 +288,40 @@ function addStroke(index,delay,hit,angle){
     [regions[index],regions[p]]=[regions[p],regions[index]];
   }
   const q=regions[index];
+  dissolves.delete(q);
   q.angle=hit?angle:random(-1.3,1.3);
   const dx=Math.cos(q.angle),dy=Math.sin(q.angle);
   for(const p of q.points)p.order=p.x*dx+p.y*dy+random(-1,1);
   q.points.sort((a,b)=>a.order-b.order);
   strokes.push({region:q,age:-delay,drawn:0});
 }
+// Regions before score are the earned patches, including any queued bonus strokes.
+function undoPaint(start,end){
+  for(const q of regions.slice(start,end)){
+    const pending=strokes.findIndex(s=>s.region===q);
+    if(pending>=0)strokes.splice(pending,1);
+    const cells=q.points.slice();
+    for(let i=cells.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [cells[i],cells[j]]=[cells[j],cells[i]];
+    }
+    dissolves.set(q,{cells,age:0});
+  }
+}
 function paintFrame(dt){
+  const erasing=dissolves.size>0;
+  for(const [q,d] of dissolves){
+    d.age+=dt;
+    const left=reduce?0:Math.floor(d.cells.length*Math.max(0,1-d.age/.46));
+    const sx=paint.width/q.w,sy=paint.height/q.h;
+    while(d.cells.length>left){
+      const p=d.cells.pop(),x=Math.round(p.x*sx),y=Math.round(p.y*sy);
+      brush.clearRect(x,y,Math.round((p.x+1)*sx)-x,Math.round((p.y+1)*sy)-y);
+    }
+    if(!left)dissolves.delete(q);
+  }
+  // Bristles extend beyond cell boundaries. Clear their fringe at zero.
+  if(erasing&&!dissolves.size&&!score)brush.clearRect(0,0,paint.width,paint.height);
   if(!strokes.length)return;
   brush.lineCap='round';
   const cells=new Path2D();
@@ -263,6 +329,11 @@ function paintFrame(dt){
   let changed=false;
   for(let k=strokes.length-1;k>=0;k--){
     const s=strokes[k],q=s.region;
+    // A bonus or quick combo can queue several overlapping strokes.
+    if(q.finalFace&&!reduce&&strokes.length>1){
+      s.age=Math.min(0,s.age+dt);
+      continue;
+    }
     s.age+=dt;
     if(s.age<0)continue;
     const t=reduce?1:Math.min(1,s.age/.32);
@@ -306,76 +377,144 @@ function celebrate(golden){
   }
 }
 
-// A burst at the catch point, then two smaller fireworks over the reveal.
-// The overlay has its own clock so changing rounds can cancel it immediately.
-function goldBurst(x,y,w,h,action){
-  const ratio=Math.min(2,window.devicePixelRatio||1);
-  const overlay=canvas(w*ratio,h*ratio),g=overlay.getContext('2d');
-  overlay.className='gold-burst';
-  $('#stage').append(overlay);
-  g.scale(ratio,ratio);
-  const unit=Math.min(w,h,850);
-  const palette=['#fffce2','#ffd029','#ffa10b','#fff181','#ffcb38'];
-  function firework(cx,cy,start,scale,count){
-    const sparks=Array.from({length:count},(_,i)=>{
-      const a=i*2*Math.PI/count+random(-.09,.09);
-      const speed=unit*scale*random(.16,.84);
-      return {dx:speed*Math.cos(a),dy:speed*Math.sin(a),life:random(.6,1.45),
-        width:random(1.3,4.6)*scale,bright:palette[i%palette.length],twinkle:random(0,6)};
-    });
-    return {cx,cy,start,scale,sparks};
-  }
-  const bursts=[firework(x,y,0,1,132),firework(w*.19,h*.37,.34,.49,62),
-    firework(w*.81,h*.31,.53,.52,64)];
-  const star=new Path2D('M0 -1 Q.1 -.1 .78 0 Q.1 .1 0 1 Q-.1 .1 -.78 0 Q-.1 -.1 0 -1');
-  const start=performance.now();
-  function frame(now){
-    const t=(now-start)/1000;
-    if(!overlay.isConnected||t>2){overlay.remove();return}
-    g.clearRect(0,0,w,h);
-    if(t<.32){
-      g.save();g.globalAlpha=Math.max(0,1-t/.32);
-      g.fillStyle='#faf4e5';g.fillRect(0,0,w,h);
-      const fit=Math.min(w/paint.width,h/paint.height);
-      g.drawImage(paint,(w-fit*paint.width)/2,(h-fit*paint.height)/2,fit*paint.width,fit*paint.height);
-      g.drawImage(action,0,0,w,h);g.restore();
+// Draw in a centered 1000-unit square so the whole cloud fits in either orientation.
+function drawGoldBlast(blast){
+  const t=blast.age;
+  const unit=Math.min(W/1000,H/1100,1.1);
+  const clamp=x=>Math.max(0,Math.min(1,x));
+  const zoom=1-clamp(1-(t+GOLD_FUSE)/.28)**3;
+  const fade=clamp((BLAST_TIME-t)/(reduce ? .22 : .38));
+  ctx.save();
+  ctx.globalAlpha=fade*zoom;
+  ctx.fillStyle='#28091df0';ctx.fillRect(0,0,W,H);
+  ctx.translate(W*(.5+(blast.x-.5)*(1-zoom)),H*(.5+(blast.y-.5)*(1-zoom)));
+  ctx.scale(unit,unit);
+  ctx.lineJoin=ctx.lineCap='round';
+  if(t<0){
+    // Draw the two halves in blade coordinates, keeping the portrait upright.
+    const r=size*.4/unit*(1-zoom)+210*zoom;
+    const split=clamp((t+.24)/.21);
+    ctx.globalAlpha=1;
+    ctx.rotate(blast.angle);
+    for(const side of [-1,1]){
+      ctx.save();
+      ctx.translate(side*split*36,side*split*split*48);
+      ctx.beginPath();ctx.rect(-r,0,2*r,side*r);ctx.clip();
+      ctx.rotate(-blast.angle);
+      ctx.drawImage(sprites[GOLD_FACE],-r,-r,r*2,r*2);
+      ctx.restore();
     }
-    for(const {cx,cy,start,scale,sparks} of bursts){
-      const age=t-start;
-      if(age<0||age>1.45)continue;
-      g.save();g.translate(cx,cy);g.lineCap='round';
-      if(age<.58){
-        const u=age/.58,r=unit*scale*(.11+.69*(1-(1-u)**3));
-        const glow=g.createRadialGradient(0,0,0,0,0,r);
-        glow.addColorStop(0,'#fffef3');glow.addColorStop(.24,'#fff382');
-        glow.addColorStop(.54,'#ffb30099');glow.addColorStop(1,'#ffac0000');
-        g.globalAlpha=1-u;g.fillStyle=glow;g.fillRect(-r,-r,r*2,r*2);
-        for(const mult of [.75,1]){
-          g.beginPath();g.arc(0,0,r*mult,0,Math.PI*2);
-          g.lineWidth=(1-u)*7+1;g.strokeStyle='#ffae18';g.stroke();
-          g.lineWidth=(1-u)*3+1;g.strokeStyle='#fff9b4';g.stroke();
-        }
-      }
-      for(const s of sparks){
-        const f=age/s.life;
-        if(f>=1)continue;
-        const dist=1-Math.exp(-4.4*age);
-        const before=1-Math.exp(-4.4*Math.max(0,age-.095*(1-f)));
-        const fall=unit*.32*age**2;
-        const px=s.dx*dist,py=s.dy*dist+fall;
-        g.globalAlpha=Math.min(1,2*(1-f));
-        g.beginPath();g.moveTo(s.dx*before,s.dy*before+fall-14*age);g.lineTo(px,py);
-        g.strokeStyle='#ce7605';g.lineWidth=s.width*1.6;g.stroke();
-        g.strokeStyle=s.bright;g.lineWidth=s.width;g.stroke();
-        const radius=s.width*(1.9+1.5*Math.sin(16*age+s.twinkle));
-        if(radius>4){
-          g.save();g.translate(px,py);g.scale(radius,radius);
-          g.fillStyle='#fff9c6';g.fill(star);g.restore();
-        }
-      }
-      g.restore();
+    if(split>0){
+      ctx.beginPath();ctx.moveTo(-520,0);ctx.lineTo(-520+1040*clamp(split*3),0);
+      ctx.strokeStyle='#ff7500';ctx.lineWidth=28;ctx.stroke();
+      ctx.strokeStyle='#fffcc5';ctx.lineWidth=12;ctx.stroke();
     }
-    requestAnimationFrame(frame);
+    ctx.restore();return;
   }
-  frame(start);
+
+  const age=reduce ? .82 : t;
+  const rise=1-clamp(1-age/.74)**3;
+  const shake=reduce?0:24*Math.exp(-6*age);
+  ctx.translate(shake*Math.sin(age*95),shake*Math.sin(age*128));
+  const glow=ctx.createRadialGradient(0,0,10,0,0,850);
+  glow.addColorStop(0,'#ffec77');glow.addColorStop(.38,'#ff5100b0');glow.addColorStop(1,'#e8002f00');
+  ctx.fillStyle=glow;ctx.fillRect(-850,-850,1700,1700);
+  // Expanding pressure fronts and streaks behind the fireball.
+  for(const delay of [0,.16]){
+    const u=clamp((age-delay)/.76);
+    if(u===0||u===1)continue;
+    ctx.globalAlpha=fade*(1-u);
+    ctx.beginPath();ctx.arc(0,0,110+Math.hypot(W,H)/unit*.55*(1-(1-u)**2),0,7);
+    ctx.strokeStyle='#ff7000';ctx.lineWidth=50*(1-u);ctx.stroke();
+    ctx.strokeStyle='#fffad4';ctx.lineWidth=19*(1-u);ctx.stroke();
+  }
+  ctx.globalAlpha=fade;
+  const rand=seeded(1612);
+  for(let i=0;i<60;i++){
+    const a=2*Math.PI*(i+rand())/60,d=240+rand()*890;
+    const x=Math.cos(a)*d,y=Math.sin(a)*d;
+    ctx.beginPath();ctx.moveTo(x*rise,y*rise);
+    ctx.lineTo(x*(rise-.28),y*(rise-.28));
+    ctx.strokeStyle=i%3?'#ff8b21':'#fff5b4';ctx.lineWidth=2+rand()*8;ctx.stroke();
+  }
+  ctx.save();
+  ctx.translate(0,230*rise);
+  ctx.scale(.38+.62*rise,.32+.68*rise);
+  mushroomCloud(age);
+  ctx.restore();
+
+  if(!reduce){
+    // The red flags and broken hearts from the old gold fireworks rain back down.
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    for(let i=0;i<86;i++){
+      const a=i*2.4,speed=360+rand()*640;
+      const travel=speed*(1-Math.exp(-4*age));
+      const x=Math.cos(a)*travel,y=Math.sin(a)*travel*.86+520*age*age-285*age;
+      const r=6+rand()*13;
+      ctx.save();ctx.translate(x,y);ctx.rotate(a+age*4);
+      if(i%4===0){
+        ctx.font='68px sans-serif';ctx.fillText(i%8?'🚩':'💔',0,0);
+      }else{
+        ctx.fillStyle=i%3?'#ffc82b':'#fff7c0';ctx.strokeStyle='#f55717';ctx.lineWidth=3;
+        sparkle(0,0,r);
+      }
+      ctx.restore();
+    }
+    if(age<.21){
+      ctx.globalAlpha=(1-age/.21)**2;ctx.fillStyle='#fff9cd';
+      ctx.fillRect(-W/unit,-H/unit,2*W/unit,2*H/unit);
+    }
+  }
+  ctx.restore();
+}
+
+function mushroomCloud(age){
+  // Draw from the incandescent stem out to the cooler edges of the cloud.
+  const hot=ctx.createLinearGradient(0,-550,0,0);
+  hot.addColorStop(0,'#ff5b00');hot.addColorStop(.5,'#ffbd12');hot.addColorStop(1,'#fffdb3');
+  ctx.fillStyle=hot;ctx.strokeStyle='#961832';ctx.lineWidth=14;
+  ctx.beginPath();ctx.moveTo(-265,-420);
+  ctx.bezierCurveTo(-15,-320,-125,-80,-240,0);
+  ctx.lineTo(240,0);ctx.bezierCurveTo(125,-80,15,-320,265,-420);
+  ctx.closePath();ctx.stroke();ctx.fill();
+  // Several lobes share one gradient to form a rolling billow.
+  function puff(x,y,r,heat,phase){
+    const fill=ctx.createRadialGradient(x-.16*r,y+.45*r,0,x,y,1.15*r);
+    fill.addColorStop(0,heat?'#fffbd3':'#ffa614');
+    fill.addColorStop(.52,heat?'#ffde28':'#ff6409');
+    fill.addColorStop(.82,heat?'#ff7100':'#df2513');
+    fill.addColorStop(1,heat?'#ea2906':'#891031');
+    ctx.fillStyle=fill;
+    ctx.beginPath();ctx.arc(x,y,r*.7,0,Math.PI*2);
+    for(let i=0;i<7;i++){
+      const a=i*.898+phase+age*.64;
+      const radius=r*(.53+.12*Math.sin(i*2.4+phase*5+age*3));
+      const u=x+.52*r*Math.cos(a),v=y+.52*r*Math.sin(a);
+      ctx.moveTo(u+radius,v);ctx.arc(u,v,radius,0,Math.PI*2);
+    }
+    ctx.fill();
+  }
+  const swell=1-Math.exp(-3.5*age);
+  for(let i=0;i<12;i++){
+    const u=(age*1.6+i/12)%1,side=i%2?1:-1;
+    puff(side*(142-70*Math.sin(Math.PI*u)),-350*u,43+32*u,true,i);
+  }
+  for(let i=-5;i<=5;i++){
+    const r=84-Math.abs(i)*7+10*Math.sin(age*5+i*4);
+    puff(i*66*swell,-8+15*Math.cos(i*5+age*3),r,Math.abs(i)<4,i);
+  }
+  ctx.beginPath();ctx.ellipse(0,-165,255+age*62,35,0,0,7);
+  ctx.lineWidth=12;ctx.strokeStyle='#fff7b1';ctx.stroke();
+  ctx.save();
+  ctx.translate(0,-365-88*swell-35*age);
+  ctx.scale(.62+.38*swell,.95);
+  for(let i=-3;i<=3;i++){
+    const wave=Math.sin(age*6+i);
+    puff(i*107,-54+11*i*i+12*wave,155-Math.abs(i)*16+7*wave,false,i);
+  }
+  for(let i=-3;i<=3;i++){
+    const wave=Math.cos(age*7+i*2);
+    puff(i*106,45+22*wave,118-Math.abs(i)*9+14*wave,true,i);
+  }
+  ctx.restore();
 }

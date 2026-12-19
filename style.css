@@ -29,9 +29,32 @@ header button{pointer-events:auto}
 .edition i:after{top:9px;transform:rotate(-26deg)}
 .edition i:last-child{transform:scaleX(-1)}
 h1,h2{font-family:Fraunces,Georgia,serif;font-weight:700;letter-spacing:-.032em;line-height:1.04}
-h1{font-size:min(8.35vw,15vh);margin:.25em 0 .6em;white-space:nowrap}
+h1{position:relative;font-size:min(8.35vw,15vh);margin:.25em 0 .6em;white-space:nowrap}
 em{font-weight:600;color:var(--red)}
 h1 span{position:relative;white-space:nowrap}
+#fruit-tips{
+ position:absolute;z-index:3;pointer-events:none;top:calc(var(--safe) + 1.4vh);
+ left:50%;translate:-50% 0;width:max-content;max-width:min(90%,calc(100% - 2 * var(--gutter) - 128px));
+ display:flex;flex-direction:column;align-items:center;gap:9px
+}
+#fruit-tips>div{
+ max-width:100%;background:var(--ink);color:var(--paper);border-radius:24px;padding:10px 22px;
+ font:600 clamp(16px,1.5vw,23px)/1.22 Fraunces,Georgia,serif;text-align:center;text-wrap:balance;
+ box-shadow:0 4px 0 var(--red);animation:tip-in 4.5s ease both
+}
+@keyframes tip-in{
+ 0%,100%{opacity:0;transform:translateY(-12px)}
+ 7%,92%{opacity:1;transform:none}
+}
+@media(max-width:620px){
+ #fruit-tips{top:calc(var(--safe) + 56px);max-width:92%}
+ #fruit-tips>div{padding:8px 16px}
+}
+#fruit-tips:has(>:nth-child(4))>div{padding-block:5px;font-size:clamp(14px,2.1vh,18px)}
+@media(max-height:520px){
+ #fruit-tips{top:6px;max-width:calc(100% - 150px);gap:5px}
+ #fruit-tips>div,#fruit-tips:has(>:nth-child(4))>div{font-size:13px;padding:3px 12px;box-shadow:0 2px 0 var(--red)}
+}
 #underline{position:absolute;width:102%;left:2%;height:13%;bottom:-7%;transform:rotate(-2deg)}
 .primary{border-radius:80px;background:var(--ink);color:#fffaec;min-height:58px;font-size:18px;padding:14px 32px;gap:13px}
 .answers{display:flex;gap:clamp(14px,1.6vw,26px)}
@@ -39,12 +62,12 @@ h1 span{position:relative;white-space:nowrap}
 #no{position:relative;background:var(--paper);border:2px solid var(--ink);touch-action:none;z-index:1}
 @media(hover:hover){.control:hover{background:#fffdf7}.primary:hover{background:#61213d;transform:translateY(-3px)}.card:hover{transform:translateY(-3px)}}
 button:active,.primary:active{transform:scale(.96)}
+.answers .extra-yes{position:fixed;transform:none}
 #game,#action{touch-action:none;cursor:crosshair}
 #painting{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
 #progress{display:flex;align-items:center;padding:0 17px;gap:10px;font-variant-numeric:tabular-nums}
 .meter{background:#e5d8ca;border-radius:4px;height:6px;width:clamp(48px,10vw,160px);overflow:hidden}
 .meter div{height:100%;background:var(--red);width:0;transition:width .25s}
-#hint{position:absolute;top:24%;width:100%;text-align:center;font-size:clamp(19px,2.2vw,42px);font-family:Fraunces,Georgia,serif;font-weight:600;font-style:italic;pointer-events:none}
 dialog{border:0;padding:40px 32px 32px;border-radius:26px;width:min(460px,92vw);color:var(--ink);background:var(--paper);box-shadow:0 12px 80px #28142230;max-height:90dvh;text-align:center}
 dialog::backdrop{background:#2c132d61;backdrop-filter:blur(6px)}
 #dismiss{position:absolute;top:12px;right:12px;background:transparent;border:none}
@@ -59,11 +82,14 @@ h2{font-size:clamp(32px,6vw,46px)}
 .card small{font-weight:500}
 #finish{padding:calc(var(--safe) + 70px) 20px calc(24px + env(safe-area-inset-bottom));gap:min(2.6vh,24px)}
 #finish h2{font-size:min(8vw,7vh);text-align:center}
+#finish:not(.gift) #greeting{max-width:100%;text-wrap:balance;font-size:min(8vw,6.2dvh,60px)}
 #frame{min-height:0;max-width:90vw;display:flex;justify-content:center}
 #frame canvas{min-width:0;object-fit:contain;max-width:100%;max-height:100%;height:auto;box-shadow:0 8px 24px #3c112a26,0 1px 4px #3c112a2b;animation:reveal .55s ease-out}
 @keyframes reveal{from{opacity:.2;transform:scale(.96)}}
 .buttons{display:flex;align-items:center;gap:14px}
 .buttons .control{height:56px;width:56px}
+#ask{font-family:inherit;font-weight:700;font-size:clamp(18px,4.4vw,24px);color:var(--ink,#3c112a)}
+#ask[hidden],#save[hidden]{display:none}
 @media(max-aspect-ratio:4/5){
  header{gap:8px;top:var(--safe)}
  .control,#progress{height:44px;min-width:44px}
@@ -84,7 +110,6 @@ h2{font-size:clamp(32px,6vw,46px)}
  #finish .primary,.buttons .control{min-height:44px;height:44px;font-size:16px}
  .answers button{height:48px;width:104px}
  h1{font-size:min(8.2vw,14vh)}
- #hint{top:28%}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:360px) and (orientation:portrait){
@@ -94,7 +119,11 @@ h2{font-size:clamp(32px,6vw,46px)}
  #finish{display:grid;grid-template-columns:40vw 44vw;grid-template-rows:1fr auto 1fr;justify-items:center;gap:10px}
  #artname{align-self:end}
  #frame{grid-area:1 / 1 / 4 / 2;height:100%}
- #finish h2{font-size:5.2vw}
+ #finish:not(.gift) #greeting{grid-row:2;font-size:min(4.6vw,9dvh)}
+ #finish.cipollino{display:flex;padding-top:calc(10px + env(safe-area-inset-top));gap:7px}
+ .cipollino #artname{align-self:center;max-width:calc(100vw - 264px);font-size:10px}
+ #finish.cipollino #greeting{font-size:min(5vw,8dvh)}
+ .cipollino .buttons{align-self:center}
  .buttons{align-self:start;gap:6px}
  #finish .primary{padding:10px 14px}
 }
@@ -110,10 +139,8 @@ h2{font-size:clamp(32px,6vw,46px)}
 .card small{font-size:13px}
 @media(max-width:380px){
  #artname{font-size:10px;letter-spacing:.13em}
- #hint{font-size:17px}
  .buttons .primary{padding:12px 21px}
 }
-.gold-burst{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 #marco{
   position:absolute;top:calc(var(--safe) + 60px + 1.4vh);left:50%;
   transform:translateX(-50%) rotate(-2deg);pointer-events:none;white-space:nowrap;
@@ -164,18 +191,17 @@ dialog:has(.cards) #content{margin-top:16px;gap:12px}
 
 /* The wrapper and the finished print share one frame, including on rotation. */
 #finish.gift{
-  --room:calc(100dvh - var(--safe) - 224px - env(safe-area-inset-bottom));
+  --room:calc(100dvh - var(--safe) - 182px - env(safe-area-inset-bottom));
   display:flex;flex-direction:column;justify-content:center;align-items:center;
   padding:calc(var(--safe) + 60px) 12px calc(18px + env(safe-area-inset-bottom));
   gap:clamp(10px,2dvh,24px)
 }
-.gift #artname,.gift:not(.wrapped) #greeting,.gift.wrapped .buttons{display:none}
-#finish.gift #greeting{font-size:clamp(26px,7vw,46px)}
+.gift #artname,.gift #greeting,.gift.wrapped .buttons{display:none}
+#finish.gift.wrapped{touch-action:none;cursor:crosshair}
 .gift #frame{
   position:relative;display:block;flex:none;aspect-ratio:3/4;
   width:min(88vw,calc(var(--room)*.75));height:auto;
 }
-.gift:not(.wrapped) #frame{width:min(88vw,calc((var(--room) + 42px)*.75))}
 .gift #frame canvas{width:100%;height:auto;display:block;animation:none}
 #wrap{
   position:absolute;inset:0;width:100%;height:100%;padding:0;display:block;touch-action:none;
@@ -188,7 +214,6 @@ dialog:has(.cards) #content{margin-top:16px;gap:12px}
 #frame #wrap:disabled canvas+canvas{animation-name:unwrap-bottom}
 @keyframes unwrap-top{to{transform:translate(6%,-145%) rotate(9deg);opacity:0}}
 @keyframes unwrap-bottom{to{transform:translate(-5%,145%) rotate(12deg);opacity:0}}
-#giftHint{font:italic 600 clamp(19px,4.7vw,25px)/1.3 Fraunces,Georgia,serif;color:#af371f}
 @media(max-height:520px) and (orientation:landscape){
   #finish.gift{
     --room:calc(100dvh - var(--safe) - 66px - env(safe-area-inset-bottom));
@@ -196,7 +221,31 @@ dialog:has(.cards) #content{margin-top:16px;gap:12px}
     padding:calc(44px + var(--safe)) 10px 10px;
   }
   #finish.gift #frame{grid-area:1/1/3/2;width:min(42vw,calc(var(--room)*.75))}
-  #finish.gift #greeting{align-self:end;font-size:clamp(22px,4.8vw,32px)}
-  #giftHint{align-self:start}
+  #finish.gift.wrapped{display:flex}
   .gift .buttons{grid-area:1/2/3/3;align-self:center}
 }
+
+#loss-title{font:700 clamp(38px,12vw,68px)/1.05 Fraunces,Georgia,serif;letter-spacing:-.055em}
+#loss-title em{font-weight:600;color:var(--red)}
+#retry-question{margin:18px 0 24px;font:400 clamp(21px,5vw,26px)/1.2 Fraunces,Georgia,serif}
+#retry{min-width:150px;font:700 23px Fraunces,Georgia,serif}
+
+#pro{background:#fcfcfc;color:#171c28;padding:20px clamp(18px,5vw,36px) 12px;font:15px/1.4 system-ui,sans-serif}
+#pro .brand{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:12px}
+.brand img{width:167px;margin:-4px -15px -4px -22px;mix-blend-mode:multiply}
+.brand b,.deal{color:#0649cb;background:#e9f1ff;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:650}
+#pro h2{font:750 clamp(24px,6vw,32px)/1.12 system-ui,sans-serif;letter-spacing:-.04em;text-wrap:balance;outline:none}
+#offer p{margin:10px auto 14px;color:#535d70;text-wrap:pretty}
+.price{color:#596273;margin-bottom:6px}
+.price strong{font-size:36px;color:#151c2d;letter-spacing:-.045em;margin-left:5px}
+.deal{display:inline-block}
+#offer ul{list-style:none;padding:17px 0 0;margin:20px 0 0;text-align:left;border-top:1px solid #e3e7ed;font-size:14px}
+#offer li{display:flex;gap:10px;margin:6px 0}
+#offer li:before{content:'✓';color:#0654ef;font-weight:800}
+#activate{background:#064ce5;color:white;width:100%;padding:14px 8px;border-radius:12px;font-size:16px;margin-top:18px}
+#activate:hover{background:#003bc1}
+#terms{display:block;color:#606979;font-size:11px;margin:9px 0 2px}
+#skip{min-height:44px;font-size:12px;font-weight:400;color:#596273}
+#skip:hover{text-decoration:underline}
+#pro:has(#flights:not([hidden])){background:transparent;box-shadow:none;padding:0;width:min(512px,100vw);max-width:100vw}
+#flights canvas{display:block;width:100%;height:auto}
