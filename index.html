@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#faf4e5">
+<title>Slice &amp; Splash · Birthday Edition</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+ <symbol id="gallery" viewBox="0 0 24 24"><rect x="6" y="3" width="15" height="15" rx="2"/><circle cx="11" cy="8" r="1.25"/><path d="m6 15 3-3 3 3 5-6 4 5M2 7v12a3 3 0 0 0 3 3h12"/></symbol>
+ <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+ <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5"/></symbol>
+ <symbol id="help" viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 1 6 3.5Q12 12.5 12 15"/><circle cx="12" cy="19" r=".45" fill="currentColor"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3.5" d="M8 5v14m8-14v14"/></symbol>
+ <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.5Q5 1.5 8 3l13 7.5q2.5 1.5 0 3L8 21q-3 1.5-3-1.5Z"/></symbol>
+ <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+ <symbol id="again" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></symbol>
+ <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-13h-7z"/></symbol>
+ <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+</svg>
+<main id="stage">
+ <section id="home">
+  <div id="decor" aria-hidden="true"></div>
+  <div class="intro" lang="it">
+   <div class="label edition" lang="en"><i></i>Birthday edition<i></i></div>
+   <h1 id="question">Vuoi della <span><em>frutta?</em><canvas id="underline" width="700" height="64" aria-hidden="true"></canvas></span></h1>
+   <div class="answers" role="group" aria-labelledby="question">
+    <button class="primary" id="start">Sì</button>
+    <div class="no-slot"><button id="no">No</button></div>
+   </div>
+  </div>
+ </section>
+ <section id="game" hidden>
+  <canvas id="painting"></canvas>
+  <canvas id="action" aria-label="Swipe across the flying fruit and faces. You can also press Space."></canvas>
+  <div id="hint">Swipe through the fruit and faces</div>
+  <div id="marco" lang="it" role="status" hidden>Marco ha portato la frutta!</div>
+ </section>
+ <section id="finish" hidden>
+  <div class="label" id="artname"></div>
+  <h2 id="greeting">Happy birthday!</h2>
+  <div id="frame"></div>
+  <div class="buttons">
+   <button class="primary" id="replay"><svg><use href="#again"/></svg>Play again</button>
+   <button class="control" id="save" aria-label="Save painting" title="Save painting"><svg><use href="#download"/></svg></button>
+  </div>
+ </section>
+ <header>
+  <button class="control" id="collection" hidden><svg><use href="#gallery"/></svg>Gallery</button>
+  <div id="progress" hidden><svg><use href="#bolt"/></svg><strong id="total">0 / 36</strong><div class="meter"><div></div></div></div>
+  <div class="space"></div>
+  <button class="control" id="sound" aria-label="Mute sound"><svg><use href="#volume"/></svg></button>
+  <button class="control" id="info" aria-label="How to play"><svg><use href="#help"/></svg></button>
+  <button class="control" id="stop" aria-label="Pause game" hidden><svg><use href="#pause"/></svg></button>
+ </header>
+</main>
+<dialog aria-labelledby="heading">
+ <button class="control" id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
+ <h2 id="heading"></h2>
+ <div id="content"></div>
+</dialog>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
