@@ -137,3 +137,66 @@ dialog:has(.cards) #content{margin-top:16px;gap:12px}
  dialog:has(.cards){padding:24px 16px 10px}
  .card b{font-size:15px}
 }
+@media(max-height:760px){
+  dialog:has(.cards){padding:15px 14px 10px;max-height:96dvh}
+  dialog:has(.cards) #heading{font-size:30px}
+  dialog:has(.cards) #content{gap:7px;margin-top:12px}
+  .cards{gap:9px}
+  .card{gap:4px}
+  .card span{max-width:12.4dvh}
+  .card b{font-size:14px}
+  .card small{display:none}
+  #content:has(.cards) .primary{padding:10px 20px;font-size:16px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  dialog:has(.cards){padding:10px 14px 6px}
+  dialog:has(.cards) #content{grid-template-columns:1fr 1fr}
+  .cards{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .card span{max-width:min(100px,calc((100dvh - 180px)*.38))}
+  #back:only-of-type{grid-column:1/-1}
+  #content:has(.cards) .primary{padding:7px 10px}
+}
+@media(max-width:690px) and (orientation:landscape){
+  #marco{font-size:15px;left:55%}
+  #progress{padding:0 12px;gap:6px}
+  .meter{display:none}
+}
+
+/* The wrapper and the finished print share one frame, including on rotation. */
+#finish.gift{
+  --room:calc(100dvh - var(--safe) - 224px - env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  padding:calc(var(--safe) + 60px) 12px calc(18px + env(safe-area-inset-bottom));
+  gap:clamp(10px,2dvh,24px)
+}
+.gift #artname,.gift:not(.wrapped) #greeting,.gift.wrapped .buttons{display:none}
+#finish.gift #greeting{font-size:clamp(26px,7vw,46px)}
+.gift #frame{
+  position:relative;display:block;flex:none;aspect-ratio:3/4;
+  width:min(88vw,calc(var(--room)*.75));height:auto;
+}
+.gift:not(.wrapped) #frame{width:min(88vw,calc((var(--room) + 42px)*.75))}
+.gift #frame canvas{width:100%;height:auto;display:block;animation:none}
+#wrap{
+  position:absolute;inset:0;width:100%;height:100%;padding:0;display:block;touch-action:none;
+  cursor:crosshair;transform:none;
+}
+#wrap:disabled{pointer-events:none}
+#frame #wrap canvas{position:absolute;left:0;top:0;width:100%;height:50.1%;box-shadow:none}
+#frame #wrap canvas+canvas{top:auto;bottom:0}
+#frame #wrap:disabled canvas{animation:unwrap-top .65s cubic-bezier(.44,0,.4,1) forwards}
+#frame #wrap:disabled canvas+canvas{animation-name:unwrap-bottom}
+@keyframes unwrap-top{to{transform:translate(6%,-145%) rotate(9deg);opacity:0}}
+@keyframes unwrap-bottom{to{transform:translate(-5%,145%) rotate(12deg);opacity:0}}
+#giftHint{font:italic 600 clamp(19px,4.7vw,25px)/1.3 Fraunces,Georgia,serif;color:#af371f}
+@media(max-height:520px) and (orientation:landscape){
+  #finish.gift{
+    --room:calc(100dvh - var(--safe) - 66px - env(safe-area-inset-bottom));
+    display:grid;grid-template-columns:42vw 44vw;grid-template-rows:1fr 1fr;
+    padding:calc(44px + var(--safe)) 10px 10px;
+  }
+  #finish.gift #frame{grid-area:1/1/3/2;width:min(42vw,calc(var(--room)*.75))}
+  #finish.gift #greeting{align-self:end;font-size:clamp(22px,4.8vw,32px)}
+  #giftHint{align-self:start}
+  .gift .buttons{grid-area:1/2/3/3;align-self:center}
+}

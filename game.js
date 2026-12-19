@@ -15,7 +15,8 @@ const fruits=[],bits=[],trail=[];
 const splashes=[];
 const faceBag=[];
 const COMBO_TIME=.78, BONUS=10, FACE_BONUS=3, SLOW_TIME=1.8;
-let wave,combo,bestCombo,lastHit,bonusHit,nextGold,slowLeft;
+let wave,combo,bestCombo,lastHit,bonusHit,nextGold,slowLeft,elapsed;
+let swipeHits,firstCut,trisAt,trisCount;
 let marcoAge,marcoGroup;
 let mode='home',source,current,score=0,ending=0,clock=0,nextWave=0;
 let W,H,size,lastFrame,activePointer=null,sound=true,audio;
@@ -118,7 +119,9 @@ async function begin(art){
   }
   fruits.length=bits.length=splashes.length=0;score=ending=clock=0;nextWave=.12;
   wave=combo=bestCombo=0;lastHit=bonusHit=-Infinity;
-  nextGold=random(4.5,6.5);
+  swipeHits=trisCount=0;firstCut=trisAt=-Infinity;
+  elapsed=0;
+  nextGold=random(7,8.5);
   slowLeft=0;
   marcoAge=Infinity;$('#marco').hidden=true;
   preparePaint(source,art.focus);fitPainting();progress();
@@ -164,24 +167,29 @@ function dodgeNo(){
 noButton.onpointermove=e=>{if(e.pointerType==='mouse')dodgeNo()};
 noButton.onpointerdown=e=>{e.preventDefault();dodgeNo()};
 noButton.onclick=e=>{if(e.detail===0)dodgeNo()};
-function showArt(art,c,best=0,golden=false){
+function showArt(art,c,best=0,golden=false,complete=false){
   current=art;source=c;
+  $('#finish').className='';
+  $('#giftHint').hidden=true;
+  $('#save').ariaLabel=$('#save').title='Save painting';
+  $('#greeting').textContent='Happy birthday!';
   $('#artname').textContent=art.name+(golden?'  ·  Golden catch!':best>1?'  ·  Best combo ×'+best:'');
   $('#frame').replaceChildren(c);
-  $('#replay').innerHTML='<svg><use href="#again"/></svg>Play again';
-  const next=gallery[gallery.indexOf(art)+1];
-  if(next)$('#replay').innerHTML='Next round <svg><use href="#play"/></svg>';
-  $('#replay').onclick=()=>begin(next||gallery[0]);
+  const next=gallery[gallery.indexOf(art)+1]||gallery.find(a=>!unlocked.has(a));
+  const gift=complete||!next;
+  $('#replay').innerHTML=gift?'<svg><use href="#gift"/></svg>Open gift':'Next round <svg><use href="#play"/></svg>';
+  $('#replay').onclick=gift?openGift:()=>begin(next);
   view('finish');
 }
 function win(golden=false){
+  const freshSet=unlocked.size===gallery.length-1&&!unlocked.has(current);
   unlocked.add(current);
   if(gallery.includes(current)){
     try{localStorage.setItem('painted-'+current.name,'yes')}catch{}
   }
   const chord=golden?[659,831,988,1318,1661,1976]:[523,659,784,1046];
   chord.forEach((freq,i)=>note(freq,i*(golden ? .08 : .13)));
-  showArt(current,source,bestCombo,golden);
+  showArt(current,source,bestCombo,golden,freshSet);
   if(!reduce)celebrate(golden);
 }
 
@@ -208,7 +216,7 @@ modal.addEventListener('click',e=>{
 modal.addEventListener('close',()=>{lastFrame=performance.now()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 $('#info').onclick=()=>{
-  popup('How to play','<p>Swipe through fruit to score '+STROKES+' points. Chain quick cuts for a combo.</p><p>Fruit scores 1. A <b>pomegranate scores '+BONUS+'</b>.</p><p>Familiar faces score <b>+'+FACE_BONUS+'</b> and slow the fruit for '+SLOW_TIME+' seconds.</p><p>Catch the <b>golden face</b> for an instant win!</p><p>Space slices, Esc pauses. Press Space when gold crosses the center.</p><button class="primary">Got it</button>');
+  popup('How to play','<p>Swipe through fruit to score '+STROKES+' points. Chain quick cuts for a combo. Slice three in one sweep for a <b>Tris!</b></p><p>Fruit scores 1. A <b>pomegranate scores '+BONUS+'</b>.</p><p>Familiar faces score <b>+'+FACE_BONUS+'</b> and slow the fruit for '+SLOW_TIME+' seconds.</p><p>Catch the <b>golden face</b> for an instant win!</p><p>Space slices, Esc pauses. Press Space when gold crosses the center.</p><button class="primary">Got it</button>');
   $('#content button').onclick=()=>modal.close();
 };
 $('#collection').onclick=()=>{
@@ -233,6 +241,12 @@ $('#collection').onclick=()=>{
     $('.cards').append(card);
   }
   $('#back').onclick=()=>{view('home');modal.close()};
+  if(unlocked.size===gallery.length){
+    const gift=document.createElement('button');
+    gift.className='primary';gift.innerHTML='<svg><use href="#gift"/></svg>Birthday card';
+    gift.onclick=()=>{modal.close();openGift()};
+    $('#back').before(gift);
+  }
 };
 $('#save').onclick=()=>{
   const a=document.createElement('a');
@@ -250,6 +264,7 @@ function nextFace(){
 // A single fast pass, with a different height, direction and bend each time.
 function launchGold(){
   const fromLeft=Math.random()<.5;
+  note(1318);note(1976,.085);
   fruits.push({kind:GOLD_FACE,x:fromLeft?-size:W+size,y:H/2,fromLeft,age:0,
     duration:reduce?1.95:random(1.05,1.34),level:random(.43,.62),phase:random(0,Math.PI*2),
     bends:random(1.05,1.8),tail:[]});
@@ -293,22 +308,28 @@ function flyGold(f,dt){
   return true;
 }
 
-// The apex and flight duration determine launch speed and gravity.
+// Odd waves line up for a single sweep. Even waves still fly independently
+// so the face and the pomegranate keep their own unpredictable paths.
 function launch(){
   wave++;
-  const count=clock<1?2:Math.random()<.42?3:2;
+  const aligned=wave%2===1;
+  const count=wave===1?2:(aligned||Math.random()<.32?3:2);
+  const crest=aligned?random(.31,.52):0;
+  const slope=wave===1||!aligned?0:(Math.random()<.5 ? .14 : -.14);
+  const pace=aligned?random(.98,1.15):0;
+  const pull=W<H ? .12 : .32;
   const choices=[1,2,3,4,5,8];
   const special=wave%8===4?Math.floor(Math.random()*count):-1;
   const faceLane=wave%4===2?Math.floor(Math.random()*count):-1;
   for(let i=0;i<count;i++){
     const kind=i===special?POMEGRANATE:i===faceLane?nextFace():choices.splice(Math.floor(Math.random()*choices.length),1)[0];
-    const lane=(i+random(.34,.66))/count;
+    const lane=(i+random(.39,.61))/count;
     const x=size*.5+(W-size)*lane;
-    const apex=clock<1?H*(.39+i*.13):random(.23,.59)*H;
-    const duration=i===special?1.34:random(.91,1.23);
-    const y=H+size*.55+i*size*.47;
-    const vx=((.5-lane)*.48+random(-.085,.085))*W/duration;
-    fruits.push({kind,x,y,vx,vy:-2*(y-apex)/duration,g:2*(y-apex)/duration**2,
+    const apex=H*(aligned?crest+slope*(lane-.5)+random(-.025,.025):random(.23,.59));
+    const duration=i===special?1.34:aligned?pace+random(-.035,.035):random(.91,1.23);
+    const y=H+size*.55+i*size*(aligned ? .15 : .47);
+    const vx=((.5-lane)*pull+random(-.05,.05))*W/duration;
+    fruits.push({kind,x,y,vx,line:aligned&&count===3?wave:0,vy:-2*(y-apex)/duration,g:2*(y-apex)/duration**2,
       angle:random(-.3,.3),spin:i===special?-.15:isFace(kind)?random(-.28,.28):random(-1.2,1.2)});
   }
   nextWave=clock+random(1.25,1.65);
@@ -384,9 +405,14 @@ function slice(f,angle){
   if(isFace(f.kind))popSticker(f);
   else splitFruit(f,angle,special);
   const gain=Math.min(special?BONUS:isFace(f.kind)?FACE_BONUS:1,STROKES-score);
-  for(let i=0;i<gain;i++)addStroke(score++,reduce?0:i*.062);
+  for(let i=0;i<gain;i++)addStroke(score++,reduce?0:i*.062,i===0?f:null,angle);
   progress();
   note([392,494,587,659,784,880,1046][Math.min(6,combo-1)]);
+  if(!swipeHits||elapsed-firstCut>.42){firstCut=elapsed;swipeHits=0}
+  if(++swipeHits===3){
+    trisAt=elapsed;trisCount++;
+    [987,1318,1568,1976].forEach((pitch,i)=>note(pitch,.035+i*.058));
+  }
   if(special)[784,988,1175,1568].forEach((pitch,i)=>note(pitch,.07*(i+1)));
   if(score===STROKES){
     ending=.001;
@@ -415,7 +441,7 @@ function swipe(a,b){
 function release(){activePointer=null;trail.length=0}
 screenCanvas.onpointerdown=e=>{
   if(ending||activePointer!==null||modal.open)return;
-  audioOn();activePointer=e.pointerId;
+  audioOn();activePointer=e.pointerId;swipeHits=0;
   screenCanvas.setPointerCapture(e.pointerId);
   trail.length=0;
   trail.push({x:e.clientX,y:e.clientY,t:clock});
@@ -501,6 +527,34 @@ function callout(text,x,y,height,color,alpha=1){
   ctx.strokeText(text,0,0);ctx.fillText(text,0,0);
   ctx.restore();
 }
+function sparkle(x,y,r){
+  ctx.beginPath();
+  ctx.moveTo(x,y-r);
+  ctx.quadraticCurveTo(x,y,x+r*.8,y);
+  ctx.quadraticCurveTo(x,y,x,y+r);
+  ctx.quadraticCurveTo(x,y,x-r*.8,y);
+  ctx.quadraticCurveTo(x,y,x,y-r);
+  ctx.closePath();ctx.stroke();ctx.fill();
+}
+// A narrow stitch of gold shows where a single stroke can catch a trio.
+function drawLinks(){
+  const line=fruits.find(f=>f.line)?.line;
+  if(!line)return;
+  const row=fruits.filter(f=>f.line===line);
+  if(row.length!==3||row.some(f=>f.y>H-size*.85))return;
+  ctx.save();ctx.lineCap='round';
+  ctx.globalAlpha=.86;ctx.lineWidth=4;ctx.strokeStyle='#fffae5';
+  ctx.beginPath();ctx.moveTo(row[0].x,row[0].y);
+  for(let i=1;i<row.length;i++)ctx.lineTo(row[i].x,row[i].y);
+  ctx.stroke();
+  ctx.setLineDash([3,6]);ctx.strokeStyle='#bc6011';ctx.lineWidth=2;ctx.stroke();
+  ctx.setLineDash([]);ctx.strokeStyle='#fff9dc';ctx.fillStyle='#ed8b0b';
+  for(let i=1;i<row.length;i++){
+    const a=row[i-1],b=row[i];
+    sparkle((a.x+b.x)/2,(a.y+b.y)/2,size*.115);
+  }
+  ctx.restore();
+}
 function drawCombo(){
   const age=clock-lastHit,bonusAge=clock-bonusHit;
   const h=Math.min(size*.4,W*.083);
@@ -518,12 +572,33 @@ function drawCombo(){
     ctx.fillStyle='#c9a2ff';ctx.fillRect(-62,12,124*slowLeft/SLOW_TIME,3);
     ctx.restore();
   }
-  if(combo>1&&age<COMBO_TIME){
+  const flash=elapsed-trisAt;
+  if(flash<.78){
+    const pulse=reduce?1:1+.16*Math.sin(Math.min(1,flash/.34)*Math.PI);
+    const opacity=Math.min(1,(.78-flash)*6);
+    callout('Tris! ×'+combo,W/2,y,h*1.12*pulse,'#a94008',opacity);
+    ctx.save();ctx.globalAlpha=opacity;ctx.lineWidth=2;ctx.strokeStyle='#fff8e4';ctx.fillStyle='#ff9d00';
+    const spread=reduce?0:Math.min(1,flash*3);
+    for(let i=0;i<6;i++){
+      const sign=i<3?-1:1,j=i%3;
+      sparkle(W/2+sign*h*(2.68+(j===1 ? .36 : 0)+.42*spread),y+(j-1)*h*(.4+spread*.32),h*(j===1 ? .36 : .2));
+    }
+    ctx.restore();
+  }else if(combo>1&&age<COMBO_TIME){
     const pop=reduce?1:1+.16*Math.max(0,1-age/.2);
     callout('Combo ×'+combo,W/2,y,h*pop,'#581335',Math.min(1,(COMBO_TIME-age)*6));
+    if(!reduce){
+      ctx.save();ctx.lineCap='round';
+      const w=h*3.2;
+      ctx.beginPath();ctx.moveTo(W/2-w/2,y+h*.68);ctx.lineTo(W/2+w/2,y+h*.68);
+      ctx.strokeStyle='#fff6df';ctx.lineWidth=5;ctx.stroke();
+      ctx.beginPath();ctx.moveTo(W/2-w/2,y+h*.68);ctx.lineTo(W/2+w*(.5-age/COMBO_TIME),y+h*.68);
+      ctx.strokeStyle='#d94626';ctx.lineWidth=3;ctx.stroke();
+      ctx.restore();
+    }
   }
   if(bonusAge<1.04){
-    callout('+'+BONUS+'!',W/2,y+h*1.24,h*1.1,'#c00433',Math.min(1,(1.04-bonusAge)*5));
+    callout('+'+BONUS+'!',W/2,y+h*1.42,h*1.1,'#c00433',Math.min(1,(1.04-bonusAge)*5));
   }
 }
 function drawFruit(f){
@@ -584,9 +659,14 @@ function tick(now){
   lastFrame=now;slowLeft=Math.max(0,slowLeft-dt);
   const motion=dt*(1-.59*Math.min(1,slowLeft/.3));
   clock+=motion;
+  elapsed+=dt;
   nextGold-=dt;
-  if(!ending&&clock>=nextWave)launch();
-  if(!ending&&nextGold<=0)launchGold();
+  // Give the +10 fruit a clear window. A late face can advance the next
+  // wave during a pass, so guard both the launch and the arrival of gold.
+  const pomNext=wave%8===3;
+  if(!ending&&clock>=nextWave&&!(pomNext&&fruits.some(f=>f.kind===GOLD_FACE)))launch();
+  if(!ending&&nextGold<=0&&(score>=22||elapsed>=14)
+    &&(wave%8!==3||nextWave-clock>1.36)&&!fruits.some(f=>f.kind===POMEGRANATE))launchGold();
   fruitShower(dt);
   ctx.clearRect(0,0,W,H);
   paintFrame(dt);
@@ -627,8 +707,9 @@ function tick(now){
     if(f.kind===GOLD_FACE)continue;
     f.x+=motion*f.vx;f.y+=motion*(f.vy+motion*f.g/2);f.vy+=motion*f.g;f.angle+=motion*f.spin;
     if(f.vy>0&&f.y>H+size){fruits.splice(i,1);continue}
-    drawFruit(f);
   }
+  drawLinks();
+  for(let i=fruits.length-1;i>=0;i--)if(fruits[i].kind!==GOLD_FACE)drawFruit(fruits[i]);
   drawCombo();
   const gold=fruits.find(f=>f.kind===GOLD_FACE);
   if(gold&&!flyGold(gold,dt))fruits.splice(fruits.indexOf(gold),1);

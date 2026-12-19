@@ -223,18 +223,37 @@ function preparePaint(source,focus=[.5,.5]){
   }
   for(const q of regions){
     const distance=Math.hypot(q.x/w-.5,q.y/h-.5);
-    const nearSubject=q.points.some(p=>Math.hypot(p.x/w-focus[0],p.y/h-focus[1])<.115);
+    q.nearSubject=q.points.some(p=>Math.hypot(p.x/w-focus[0],p.y/h-focus[1])<.115);
     const chroma=Math.max(q.r,q.g,q.b)-Math.min(q.r,q.g,q.b);
-    q.priority=distance+random(-.32,.32)-chroma*.0015-(nearSubject?1:0);
-    const a=random(-1.3,1.3),dx=Math.cos(a),dy=Math.sin(a);
-    for(const p of q.points)p.order=p.x*dx+p.y*dy+random(-1,1);
-    q.points.sort((a,b)=>a.order-b.order);
-    q.angle=a;
+    q.priority=distance+random(-.32,.32)-chroma*.0015-(q.nearSubject?1:0);
   }
   regions.sort((a,b)=>b.priority-a.priority);
 }
-function addStroke(index,delay){
-  strokes.push({region:regions[index],age:-delay,drawn:0});
+// Keep each batch of patches and every subject reveal in its original place
+// in the sequence. Within that batch, prefer a patch close to the impact.
+function nearbyPatch(pool,index,hit,w,h,batch=6){
+  const end=Math.min(pool.length,(Math.floor(index/batch)+1)*batch);
+  let best=index,distance=Infinity;
+  for(let i=index;i<end;i++){
+    const q=pool[i];
+    if(q.nearSubject!==pool[index].nearSubject)continue;
+    const d=((q.x/q.w-.5)*w-hit.x)**2+((q.y/q.h-.5)*h-hit.y)**2;
+    if(d<distance){distance=d;best=i}
+  }
+  return best;
+}
+function addStroke(index,delay,hit,angle){
+  if(hit){
+    const scale=Math.min(W/paint.width,H/paint.height);
+    const p=nearbyPatch(regions,index,{x:hit.x-W/2,y:hit.y-H/2},paint.width*scale,paint.height*scale);
+    [regions[index],regions[p]]=[regions[p],regions[index]];
+  }
+  const q=regions[index];
+  q.angle=hit?angle:random(-1.3,1.3);
+  const dx=Math.cos(q.angle),dy=Math.sin(q.angle);
+  for(const p of q.points)p.order=p.x*dx+p.y*dy+random(-1,1);
+  q.points.sort((a,b)=>a.order-b.order);
+  strokes.push({region:q,age:-delay,drawn:0});
 }
 function paintFrame(dt){
   if(!strokes.length)return;
@@ -268,6 +287,9 @@ function paintFrame(dt){
     brush.stroke();
     brush.fill(cells);
   }
+  // Once every patch has landed, replace the accumulated antialiased edges
+  // with the exact source pixels for the hold before the finish screen.
+  if(!strokes.length&&score===STROKES)brush.drawImage(source,0,0);
 }
 function celebrate(golden){
   const palette=golden?['#ffbf00','#ed9116','#d19a2e','#ffd85b','#a76704']:
